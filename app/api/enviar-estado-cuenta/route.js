@@ -8,6 +8,7 @@ import { generarPDFEstadoCuenta } from "../../../lib/pdf";
 import { armarCuentaPDF, pesoAdjuntos, enMB, TOPE_ADJUNTOS_BYTES } from "../../../lib/documentoCuenta";
 import { requireUser } from "../../../lib/requireUser";
 import { origenApp } from "../../../lib/origen";
+import { hoyBogota, hoyBogotaMediodia } from "../../../lib/fechas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -96,7 +97,8 @@ export async function POST(request) {
     });
     if (!rows.length) return NextResponse.json({ error: "Este cliente no tiene cuentas pendientes." }, { status: 400 });
 
-    const hoy = new Date(new Date().toISOString().slice(0, 10) + "T12:00:00");
+    const hoy = hoyBogotaMediodia();
+    const corte = hoyBogota();
     const filas = rows.map((r) => ({
       cc: r.consecutivo, fecha: r.fecha_elaboracion, vence: r.fecha_vencimiento,
       facturado: Number(r.valor_facturado) || 0, recibido: Number(r.valor_recibido) || 0,
@@ -124,7 +126,7 @@ export async function POST(request) {
       logoBase64 = Buffer.from(await lr.arrayBuffer()).toString("base64");
     } catch (_) {}
 
-    const pdf = generarPDFEstadoCuenta({ cliente: nombre, nit, filas, fondo, logoBase64, corte: hoy.toISOString().slice(0, 10) });
+    const pdf = generarPDFEstadoCuenta({ cliente: nombre, nit, filas, fondo, logoBase64, corte });
     const adjuntos = [{ filename: `Estado de cuenta - ${nombre}.pdf`, content: pdf, contentType: "application/pdf" }];
 
     // Un PDF COMPLETO (documento + anexo) por CADA cuenta pendiente, como
@@ -153,7 +155,7 @@ export async function POST(request) {
       from: `${fondo.nombre} <${user}>`,
       to: dest, cc: lista(cc),
       subject: `Estado de cuenta — ${nombre}`,
-      html: plantilla({ nombre, filas, totSaldo, vencido, corte: hoy.toISOString().slice(0, 10), mensaje, fondo }),
+      html: plantilla({ nombre, filas, totSaldo, vencido, corte, mensaje, fondo }),
       attachments: adjuntos,
     });
 

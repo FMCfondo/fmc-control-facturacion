@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { filasSeguras } from "../../lib/validar";
+import { hoyBogota } from "../../lib/fechas";
 // xlsx-js-style se carga bajo demanda (import dinámico) para no inflar el bundle inicial.
 
-const HOY = () => new Date().toISOString().slice(0, 10);
+const HOY = () => hoyBogota();
 const fmtF = (d) => (d ? new Date(String(d).slice(0, 10) + "T12:00:00").toLocaleDateString("es-CO") : "");
 const TIPO_BACKUP = "Respaldo BD";
 const DIAS_AVISO = 40; // el respaldo es mensual: pasados ~40 días se avisa

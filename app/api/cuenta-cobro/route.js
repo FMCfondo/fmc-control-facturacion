@@ -12,7 +12,8 @@ const CAMPOS = [
   "consecutivo", "tipo", "mutual_id", "cliente_nombre", "cliente_nit",
   "cliente_direccion", "cliente_correo", "mes", "anio", "fecha_elaboracion",
   "fecha_vencimiento", "factura_inicial", "factura_final", "num_facturas",
-  "valor_facturado", "valor_recibido", "reserva_individual", "administracion",
+  "valor_facturado", "reserva_individual", "administracion",
+  // "valor_recibido" NO va aquí: es la suma de los pagos y lo mantiene la base.
   "iva", "cuatrimestre", "estado", "documento_nombre", "notas",
   // `anticipos` NO va aquí: lo mantiene el trigger trg_notas_recalc desde
   // notas_ajuste. Aceptarlo del cliente lo desincronizaría al primer cambio.

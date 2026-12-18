@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { fmtPesos, fmtFecha } from "../lib/format";
+import { hoyBogota } from "../lib/fechas";
 import { IVA } from "../lib/siigo/constantes";
 import CuentaVista from "./CuentaVista";
 
@@ -120,10 +121,11 @@ export default function CuentasManager({ cuentas, mutuales }) {
   async function cambiarEstado(id, estado) {
     const c = lista.find((x) => x.id === id);
     if (!c) return;
-    const facturado = Number(c.valor_facturado || 0);
     const recibido = Number(c.valor_recibido || 0);
-    // Pasar a pendiente/parcial elimina los pagos ya registrados: confirmar si hay dinero recibido.
-    if ((estado === "pendiente" || estado === "parcial") && recibido > 0 &&
+    // Lo que falta por recibir: el valor de la cuenta, menos sus notas crédito, menos lo ya pagado.
+    const saldo = Math.round((Number(c.valor_facturado || 0) - Number(c.anticipos || 0) - recibido) * 100) / 100;
+    // Solo «pendiente» elimina los pagos ya registrados: confirmar si hay dinero recibido.
+    if (estado === "pendiente" && recibido > 0 &&
         !confirm(`Esta cuenta tiene ${fmtPesos(recibido)} en pagos registrados que se eliminarán. ¿Continuar?`)) {
       recargar(); // revierte el desplegable a su valor real
       return;
@@ -136,28 +138,15 @@ export default function CuentasManager({ cuentas, mutuales }) {
         recargar();
         return;
       }
-      if (estado === "pago") {
-        // Reemplazar pagos por uno que cubra el total (recibido = facturado).
-        await borrarTodosPagos(id);
-        if (facturado > 0) {
-          await fetch("/api/pagos", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              cuenta_cobro_id: id, fecha: new Date().toISOString().slice(0, 10),
-              valor: facturado, notas: "Pago total (desde estado)",
-            }),
-          });
-        }
-        recargar();
+      // «Pago» y «parcial» ya NO borran los abonos ni inventan un pago por el total: abren Pagos
+      // para registrar lo que falta, con su fecha. El estado lo pone el sistema al guardar el pago.
+      await recargar(); // devuelve el desplegable a su valor real
+      if (estado === "pago" && saldo <= 0) {
+        alert("Esta cuenta ya no tiene saldo por recibir: no hay pago que registrar.");
         return;
       }
-      if (estado === "parcial") {
-        // Reiniciar recibido y abrir el cuadro para ingresar el monto parcial.
-        await borrarTodosPagos(id);
-        await recargar();
-        abrirPagos({ ...c, valor_recibido: 0, estado: "pendiente" });
-        return;
-      }
+      abrirPagos(c, estado === "pago" ? saldo : "");
+      return;
     } catch (e) {
       alert("No se pudo cambiar el estado: " + e.message);
     }
@@ -185,6 +174,8 @@ export default function CuentasManager({ cuentas, mutuales }) {
       const vf = Number(body.valor_facturado) || 0;
       const vr = Number(body.valor_recibido) || 0;
       if (vf > 0) body.estado = vr <= 0 ? "pendiente" : (vr >= vf ? "pago" : "parcial");
+      // Lo recibido es la suma de los pagos: no se escribe a mano (el siguiente pago lo borraba).
+      delete body.valor_recibido;
       const res = await fetch("/api/cuenta-cobro", {
         method: editId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -204,7 +195,7 @@ export default function CuentasManager({ cuentas, mutuales }) {
   // ─── Notas crédito / débito ───
   async function abrirNotas(c) {
     setNotasCuenta(c); setNotaMsg(""); setNotas([]); setNotaOrigen(null);
-    setNotaForm({ ...NOTA_VACIA, fecha: new Date().toISOString().slice(0, 10) });
+    setNotaForm({ ...NOTA_VACIA, fecha: hoyBogota() });
     const r = await fetch(`/api/notas?cuenta_cobro_id=${c.id}`);
     const d = await r.json();
     if (!r.ok) { setNotaMsg("✗ " + d.error); return; }
@@ -254,9 +245,9 @@ export default function CuentasManager({ cuentas, mutuales }) {
   }
 
   // ─── Pagos ───
-  async function abrirPagos(c) {
+  async function abrirPagos(c, propuesto = "") {
     setPagosCuenta(c); setPagoMsg(""); setPagos([]);
-    setPagoForm({ fecha: new Date().toISOString().slice(0, 10), valor: "", metodo: "", notas: "" });
+    setPagoForm({ fecha: hoyBogota(), valor: propuesto, metodo: "", notas: "" });
     const r = await fetch(`/api/pagos?cuenta_cobro_id=${c.id}`);
     const d = await r.json();
     if (!r.ok) { setPagoMsg("✗ " + d.error); return; }
@@ -484,7 +475,9 @@ export default function CuentasManager({ cuentas, mutuales }) {
               <label>Factura inicial<input type="number" value={form.factura_inicial} onChange={(e) => set("factura_inicial", e.target.value)} /></label>
               <label>Factura final<input type="number" value={form.factura_final} onChange={(e) => set("factura_final", e.target.value)} /></label>
               <label>Valor facturado<input type="number" step="0.01" value={form.valor_facturado} onChange={(e) => set("valor_facturado", e.target.value)} /></label>
-              <label>Valor recibido<input type="number" step="0.01" value={form.valor_recibido} onChange={(e) => set("valor_recibido", e.target.value)} /></label>
+              <label title="Es la suma de los pagos registrados. Para cambiarlo, usa el botón «Pagos» de la cuenta.">Valor recibido
+                <input readOnly value={fmtPesos(form.valor_recibido)} />
+              </label>
               <label title="Lo calcula el sistema a partir de las notas registradas. Para cambiarlo, usa el botón de la columna «Notas cr./db.» del tablero.">Notas crédito / débito
                 <input readOnly value={Number(form.anticipos)
                   ? fmtPesos(Math.abs(Number(form.anticipos))) + (Number(form.anticipos) > 0 ? " a favor" : " en contra")

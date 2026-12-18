@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../lib/supabase";
 import { logActividad, resumenCuenta, fmtPesosLog } from "../../../lib/actividad";
 import { requireUser } from "../../../lib/requireUser";
+import { hoyBogota } from "../../../lib/fechas";
 
 export const dynamic = "force-dynamic";
 
@@ -139,7 +140,7 @@ export async function POST(request) {
       origen_en_app: !!origen && !origen.externa,
       pct_admin_origen: origen?.pct_admin_origen ?? null,
       iva_pct_origen: origen?.iva_pct_origen ?? null,
-      fecha: b.fecha || new Date().toISOString().slice(0, 10),
+      fecha: b.fecha || hoyBogota(),
     };
     const { error } = await sb.from("notas_ajuste").insert(fila);
     if (error) throw error;

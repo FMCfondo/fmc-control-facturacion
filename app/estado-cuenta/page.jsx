@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { fmtPesos, fmtFecha } from "../../lib/format";
+import { hoyBogota, hoyBogotaMediodia } from "../../lib/fechas";
 
-const HOY = () => new Date(new Date().toISOString().slice(0, 10) + "T12:00:00");
+const HOY = () => hoyBogotaMediodia();
 const diasVencido = (vence) => {
   if (!vence) return 0;
   return Math.max(0, Math.round((HOY() - new Date(String(vence).slice(0, 10) + "T12:00:00")) / 86400000));
@@ -75,7 +76,7 @@ export default function EstadoCuenta() {
     <div className="wrap">
       <div className="page-head">
         <h1>Estado de cuenta</h1>
-        <p>Saldos pendientes por cliente/intermediario · corte {fmtFecha(HOY().toISOString().slice(0, 10))}</p>
+        <p>Saldos pendientes por cliente/intermediario · corte {fmtFecha(hoyBogota())}</p>
       </div>
 
       {!pend ? <div className="card">Cargando…</div> : (
@@ -148,7 +149,7 @@ export default function EstadoCuenta() {
                     <div className="ec-tit">ESTADO DE CUENTA</div>
                     <div className="ec-cli">{sel.cliente}</div>
                     {sel.nit && <div className="ec-sub">NIT: {sel.nit}</div>}
-                    <div className="ec-sub">Corte: {fmtFecha(HOY().toISOString().slice(0, 10))}</div>
+                    <div className="ec-sub">Corte: {fmtFecha(hoyBogota())}</div>
                   </div>
                   <div className="ec-box">
                     <div className="ec-box-l">Saldo total</div>
