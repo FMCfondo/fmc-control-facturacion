@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fmtPesos } from "../../lib/format";
 import { desglosarCuenta } from "../../lib/cuenta";
+import { hoyBogotaMediodia } from "../../lib/fechas";
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-const HOY = () => new Date(new Date().toISOString().slice(0, 10) + "T12:00:00");
+const HOY = () => hoyBogotaMediodia();
 const dias = (a, b) => Math.round((a - b) / 86400000);
 // Millones compactos para las etiquetas de los gráficos.
 const mill = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.round(v / 1e3) + "k");
